@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapFieldFromApi, mapFieldToApi, mapCropFromApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -273,14 +275,16 @@ export default function FieldsPage() {
 
   const { data: fields = [], isLoading } = useQuery<Field[]>({
     queryKey: ["/api/fields"],
+    select: (data) => data?.map(mapFieldFromApi) ?? [],
   });
 
   const { data: crops = [] } = useQuery<Crop[]>({
     queryKey: ["/api/crops"],
+    select: (data) => data?.map(mapCropFromApi) ?? [],
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertField) => apiRequest("POST", "/api/fields", data),
+    mutationFn: (data: InsertField) => apiRequest("POST", "/api/fields", mapFieldToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/fields"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
@@ -294,7 +298,7 @@ export default function FieldsPage() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: InsertField }) =>
-      apiRequest("PATCH", `/api/fields/${id}`, data),
+      apiRequest("PATCH", `/api/fields/${id}`, mapFieldToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/fields"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
@@ -375,6 +379,9 @@ export default function FieldsPage() {
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>{editingField ? "Edit Field" : "Add New Field"}</DialogTitle>
+              <DialogDescription>
+                Provide field details including size, soil type, and current crop.
+              </DialogDescription>
             </DialogHeader>
             <FieldForm
               field={editingField}

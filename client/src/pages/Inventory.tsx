@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapInventoryFromApi, mapInventoryToApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -221,10 +222,11 @@ export default function InventoryPage() {
 
   const { data: inventory = [], isLoading } = useQuery<InventoryItem[]>({
     queryKey: ["/api/inventory"],
+    select: (data) => data?.map(mapInventoryFromApi) ?? [],
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertInventory) => apiRequest("POST", "/api/inventory", data),
+    mutationFn: (data: InsertInventory) => apiRequest("POST", "/api/inventory", mapInventoryToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
@@ -237,8 +239,8 @@ export default function InventoryPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<InsertInventory> }) =>
-      apiRequest("PATCH", `/api/inventory/${id}`, data),
+    mutationFn: ({ id, data }: { id: string; data: InsertInventory }) =>
+      apiRequest("PATCH", `/api/inventory/${id}`, mapInventoryToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
@@ -265,7 +267,15 @@ export default function InventoryPage() {
 
   const handleSubmit = (data: InsertInventory) => {
     if (editingItem) {
-      updateMutation.mutate({ id: editingItem.id, data });
+      const merged: InsertInventory = {
+        name: data.name ?? editingItem.name,
+        category: data.category ?? editingItem.category,
+        quantity: data.quantity ?? editingItem.quantity,
+        unit: data.unit ?? editingItem.unit,
+        reorderLevel: data.reorderLevel ?? editingItem.reorderLevel,
+        notes: data.notes ?? editingItem.notes,
+      };
+      updateMutation.mutate({ id: editingItem.id, data: merged });
     } else {
       createMutation.mutate(data);
     }
@@ -285,10 +295,15 @@ export default function InventoryPage() {
   const handleQuickAdjust = (id: string, change: number) => {
     const item = inventory.find((i) => i.id === id);
     if (item) {
-      updateMutation.mutate({
-        id,
-        data: { quantity: Math.max(0, item.quantity + change) },
-      });
+      const merged: InsertInventory = {
+        name: item.name,
+        category: item.category,
+        quantity: Math.max(0, item.quantity + change),
+        unit: item.unit,
+        reorderLevel: item.reorderLevel,
+        notes: item.notes,
+      };
+      updateMutation.mutate({ id, data: merged });
     }
   };
 

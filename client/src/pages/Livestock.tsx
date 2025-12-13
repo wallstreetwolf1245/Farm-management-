@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapLivestockFromApi, mapLivestockToApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -356,10 +357,11 @@ export default function LivestockPage() {
 
   const { data: livestock = [], isLoading } = useQuery<Livestock[]>({
     queryKey: ["/api/livestock"],
+    select: (data) => data?.map(mapLivestockFromApi) ?? [],
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertLivestock) => apiRequest("POST", "/api/livestock", data),
+    mutationFn: (data: InsertLivestock) => apiRequest("POST", "/api/livestock", mapLivestockToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/livestock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
@@ -374,7 +376,7 @@ export default function LivestockPage() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: InsertLivestock }) =>
-      apiRequest("PATCH", `/api/livestock/${id}`, data),
+      apiRequest("PATCH", `/api/livestock/${id}`, mapLivestockToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/livestock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });

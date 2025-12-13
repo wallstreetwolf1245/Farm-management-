@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapFinanceFromApi, mapFinanceToApi, mapCropFromApi, mapLivestockFromApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -268,18 +269,21 @@ export default function FinancesPage() {
 
   const { data: finances = [], isLoading } = useQuery<FinanceRecord[]>({
     queryKey: ["/api/finances"],
+    select: (data) => data?.map(mapFinanceFromApi) ?? [],
   });
 
   const { data: crops = [] } = useQuery<Crop[]>({
     queryKey: ["/api/crops"],
+    select: (data) => data?.map(mapCropFromApi) ?? [],
   });
 
   const { data: livestock = [] } = useQuery<Livestock[]>({
     queryKey: ["/api/livestock"],
+    select: (data) => data?.map(mapLivestockFromApi) ?? [],
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertFinance) => apiRequest("POST", "/api/finances", data),
+    mutationFn: (data: InsertFinance) => apiRequest("POST", "/api/finances", mapFinanceToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/finances"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
@@ -294,7 +298,7 @@ export default function FinancesPage() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: InsertFinance }) =>
-      apiRequest("PATCH", `/api/finances/${id}`, data),
+      apiRequest("PATCH", `/api/finances/${id}`, mapFinanceToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/finances"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });

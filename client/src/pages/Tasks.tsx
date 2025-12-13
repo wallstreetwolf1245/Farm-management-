@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapTaskFromApi, mapTaskToApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -342,6 +343,7 @@ export default function TasksPage() {
 
   const { data: tasks = [], isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks"],
+    select: (data) => data?.map(mapTaskFromApi) ?? [],
   });
 
   const { data: crops = [] } = useQuery<Crop[]>({
@@ -353,7 +355,7 @@ export default function TasksPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertTask) => apiRequest("POST", "/api/tasks", data),
+    mutationFn: (data: InsertTask) => apiRequest("POST", "/api/tasks", mapTaskToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
@@ -368,7 +370,7 @@ export default function TasksPage() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: InsertTask }) =>
-      apiRequest("PATCH", `/api/tasks/${id}`, data),
+      apiRequest("PATCH", `/api/tasks/${id}`, mapTaskToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
@@ -397,6 +399,10 @@ export default function TasksPage() {
 
   const handleSubmit = (data: InsertTask) => {
     if (editingTask) {
+      if (!editingTask.id) {
+        toast({ title: "Missing task id for update", variant: "destructive" });
+        return;
+      }
       updateMutation.mutate({ id: editingTask.id, data });
     } else {
       createMutation.mutate(data);
@@ -409,16 +415,33 @@ export default function TasksPage() {
   };
 
   const handleDelete = (id: string) => {
+    if (!id) {
+      toast({ title: "Missing task id for delete", variant: "destructive" });
+      return;
+    }
     if (confirm("Are you sure you want to delete this task?")) {
       deleteMutation.mutate(id);
     }
   };
 
   const handleToggleComplete = (task: Task) => {
+    if (!task.id) {
+      toast({ title: "Missing task id", variant: "destructive" });
+      return;
+    }
     const newStatus = task.status === "completed" ? "pending" : "completed";
     updateMutation.mutate({
       id: task.id,
-      data: { ...task, status: newStatus },
+      data: {
+        title: task.title,
+        description: task.description,
+        dueDate: task.dueDate,
+        priority: task.priority,
+        status: newStatus,
+        category: task.category,
+        relatedCropId: task.relatedCropId,
+        relatedLivestockId: task.relatedLivestockId,
+      },
     });
   };
 

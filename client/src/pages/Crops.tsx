@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { mapCropFromApi, mapCropToApi, mapFieldFromApi } from "@/lib/apiAdapters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -210,14 +211,17 @@ export default function Crops() {
 
   const { data: crops = [], isLoading } = useQuery<Crop[]>({
     queryKey: ["/api/crops"],
+    select: (data) => data?.map(mapCropFromApi) ?? [],
   });
 
   const { data: fields = [] } = useQuery<Field[]>({
     queryKey: ["/api/fields"],
+    // Best-effort: if ASP.NET backend returns PascalCase, adapt; otherwise pass through.
+    select: (data: any) => data?.map(mapFieldFromApi) ?? [],
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertCrop) => apiRequest("POST", "/api/crops", data),
+    mutationFn: (data: InsertCrop) => apiRequest("POST", "/api/crops", mapCropToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/crops"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
@@ -232,7 +236,7 @@ export default function Crops() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: InsertCrop }) =>
-      apiRequest("PATCH", `/api/crops/${id}`, data),
+      apiRequest("PATCH", `/api/crops/${id}`, mapCropToApi(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/crops"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
